@@ -1,0 +1,91 @@
+system:
+  device: "cuda"
+  seed: 42
+
+asr:
+  model_id: "openai/whisper-tiny"
+  compute_dtype: "float16"
+  sample_rate: 16000
+  # Sliding window: 5s context, 1s hop → partial decode every 1s
+  window_size_sec: 5
+  hop_size_sec: 1.0
+  # VAD gate: don't decode if audio energy below this
+  min_energy_threshold: 0.001
+  # Suppress hallucinated tokens (Whisper-specific)
+  suppress_blank: true
+  suppress_tokens: [-1]
+
+vad:
+  # Silero loaded via torch.hub
+  model_source: "snakers4/silero-vad"
+  speech_threshold: 0.5
+  silence_threshold: 0.35
+  min_speech_duration_ms: 250
+  min_silence_duration_ms: 400   # 400ms silence → end of utterance
+  speech_pad_ms: 30
+  chunk_size_samples: 512        # ~32ms at 16kHz (Silero requires power-of-2)
+
+lm:
+  model_id: "Qwen/Qwen2.5-0.5B-Instruct"
+  load_in_4bit: true
+  bnb_4bit_quant_type: "nf4"
+  bnb_4bit_compute_dtype: "float16"
+  bnb_4bit_use_double_quant: true
+  attn_implementation: "sdpa"    # torch 2.0 scaled dot-product attention
+  max_new_tokens: 512
+  temperature: 0.7
+  top_p: 0.9
+  repetition_penalty: 1.1
+  # KV-cache checkpointing for mid-utterance rewind
+  checkpoint_interval_tokens: 64
+  max_checkpoints: 8             # ~50MB VRAM for checkpoint storage
+
+replanning:
+  # Word-level edit distance between consecutive ASR hypotheses
+  # that triggers LM generation cancellation and replan
+  replan_threshold_words: 4
+  # Don't replan if we're past this many generated tokens
+  # (output is already being spoken; too late to change)
+  max_replan_token: 32
+
+tts:
+  model_id: "hexgrad/Kokoro-82M"
+  voice: "af_heart"
+  speed: 1.0
+  sample_rate: 24000
+  # Buffer LM tokens until sentence boundary before dispatching to TTS
+  # keeps first-audio latency < 300ms for short sentences
+  sentence_end_chars: [".", "!", "?", "\n", "…"]
+  # Hard flush if this many tokens accumulated with no sentence boundary
+  max_buffer_tokens: 40
+
+tools:
+  # Hard timeout per tool call (seconds)
+  execution_timeout_sec: 8.0
+  # Speculative: start warming up tool when partial_tool_call emitted
+  speculative_warmup: true
+
+training:
+  # QLoRA fine-tuning defaults
+  lora_r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  lora_target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "o_proj"
+    - "gate_proj"
+    - "up_proj"
+    - "down_proj"
+  learning_rate: 2.0e-4
+  warmup_ratio: 0.03
+  batch_size: 4
+  gradient_accumulation_steps: 4
+  max_seq_length: 2048
+  num_epochs: 3
+  save_steps: 200
+  logging_steps: 10
+  bf16: false                    # RTX 4050 supports bf16 but fp16 is safer
+  fp16: true
+  gradient_checkpointing: true   # Trades compute for memory; fits larger batches

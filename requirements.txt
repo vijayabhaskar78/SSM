@@ -1,0 +1,36 @@
+# Core ML
+torch>=2.2.0
+torchaudio>=2.2.0
+transformers>=4.44.0
+accelerate>=0.27.0
+
+# Quantization + PEFT
+bitsandbytes>=0.43.0
+peft>=0.12.0
+
+# ASR
+openai-whisper>=20231117
+
+# TTS
+kokoro>=0.9.4
+soundfile>=0.12.1
+
+# Audio I/O
+sounddevice>=0.4.6
+numpy>=1.26.0
+
+# VAD (Silero loaded via torch.hub; this is the standalone package alternative)
+# torch.hub.load('snakers4/silero-vad', 'silero_vad') — no extra install needed
+
+# Training
+datasets>=2.18.0
+scipy>=1.12.0
+
+# Serving (optional)
+fastapi>=0.110.0
+uvicorn[standard]>=0.27.0
+websockets>=12.0
+
+# Utilities
+pyyaml>=6.0
+tqdm>=4.66.0
