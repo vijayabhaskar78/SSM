@@ -65,6 +65,57 @@ tools:
   # Speculative: start warming up tool when partial_tool_call emitted
   speculative_warmup: true
 
+encoder:
+  # StreamingConformerEncoder — ~98 M parameters
+  input_dim: 80                # log-mel bins
+  sample_rate: 16000
+  n_fft: 400                   # 25 ms window
+  hop_length: 320              # 20 ms hop → 50 fps raw frames
+  f_min: 80.0
+  f_max: 7600.0
+  hidden_dim: 512
+  num_heads: 8                 # head_dim = 64
+  num_layers: 16
+  ff_expansion_factor: 4
+  conv_kernel_size: 31         # depthwise kernel (must be odd)
+  dropout: 0.1
+  subsampling_factor: 4        # 50 fps → 12.5 fps output
+  chunk_frames_in: 20          # 400 ms per streaming chunk
+  left_context_chunks: 4       # KV cache: 4 chunks = 1.6 s of left context
+  use_ctc: true
+  vocab_size: 29               # <blank> + <unk> + <space> + a-z
+  use_amp: true
+
+encoder_training:
+  output_dir: "checkpoints/encoder"
+  learning_rate: 1.0e-3
+  weight_decay: 1.0e-6
+  max_grad_norm: 1.0
+  num_epochs: 30
+  gradient_accumulation_steps: 4
+  warmup_epochs: 2.0
+  min_lr: 1.0e-5
+  use_amp: true
+  gradient_checkpointing: true
+  # SpecAugment — applied to log-mel during training
+  spec_aug_freq_mask_param: 27
+  spec_aug_time_mask_param: 100
+  spec_aug_num_freq_masks: 2
+  spec_aug_num_time_masks: 2
+  log_every_steps: 50
+  save_every_epochs: 5
+  val_every_epochs: 1
+  # Dataset
+  # Recommended for MVP: LibriSpeech train-clean-100 (100 h)
+  # Minimum viable:      LibriSpeech dev-clean (~5 h, sanity check only)
+  # Production target:   LibriSpeech 960 h + CommonVoice (~2000 h total)
+  librispeech_root: "data/librispeech"
+  librispeech_split: "train-clean-100"
+  librispeech_val_split: "dev-clean"
+  max_duration_sec: 20.0
+  min_duration_sec: 0.5
+  max_frames_per_batch: 4000000   # ~250 s of audio; tunes VRAM use
+
 training:
   # QLoRA fine-tuning defaults
   lora_r: 16
